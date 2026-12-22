@@ -1,0 +1,447 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+             'email_verified' in request.auth.token &&
+             request.auth.token.email_verified == true &&
+             'email' in request.auth.token &&
+             request.auth.token.email == 'ibrahimmuhammadgsk13@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() ||
+             (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isSuperAdmin() {
+      return isBootstrappedAdmin() ||
+             (isSignedIn() &&
+              exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+              get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'SUPER_ADMIN');
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 80 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             data.phoneNumber is string && data.phoneNumber.size() <= 20 &&
+             data.profileCompleted is bool &&
+             data.referralCode is string && data.referralCode.size() >= 4 && data.referralCode.size() <= 20 &&
+             data.referredByCode is string && data.referredByCode.size() <= 20 &&
+             data.walletBalanceKobo is int && data.walletBalanceKobo >= 0 &&
+             data.referralEarningsKobo is int && data.referralEarningsKobo >= 0 &&
+             data.totalSpentKobo is int && data.totalSpentKobo >= 0 &&
+             data.totalTransactionsCount is int && data.totalTransactionsCount >= 0 &&
+             data.accountStatus in ['ACTIVE', 'SUSPENDED'] &&
+             data.role in ['CUSTOMER', 'SUPPORT', 'ADMIN', 'SUPER_ADMIN'] &&
+             data.notificationsEnabled is bool &&
+             data.darkModePreferred is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTransaction(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 80 &&
+             data.customerEmail is string && data.customerEmail.size() >= 3 && data.customerEmail.size() <= 120 &&
+             data.reference is string && data.reference.size() >= 6 && data.reference.size() <= 64 &&
+             data.serviceType in ['DATA', 'AIRTIME', 'RECHARGE_PIN', 'ELECTRICITY', 'CABLE_TV', 'WALLET_FUND', 'REFERRAL_BONUS', 'REFUND'] &&
+             data.provider is string && data.provider.size() >= 1 && data.provider.size() <= 40 &&
+             data.planOrPackageName is string && data.planOrPackageName.size() >= 1 && data.planOrPackageName.size() <= 120 &&
+             data.recipientTarget is string && data.recipientTarget.size() >= 1 && data.recipientTarget.size() <= 64 &&
+             data.amountKobo is int && data.amountKobo > 0 && data.amountKobo <= 100000000 &&
+             data.paymentMethod in ['WALLET', 'PAYSTACK', 'FLUTTERWAVE', 'SYSTEM'] &&
+             data.status in ['PENDING', 'SUCCESSFUL', 'FAILED', 'REFUNDED'] &&
+             (!('tokenOrPins' in data) || (data.tokenOrPins is string && data.tokenOrPins.size() <= 500)) &&
+             (!('providerResponseMessage' in data) || (data.providerResponseMessage is string && data.providerResponseMessage.size() <= 300)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidNotification(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 500 &&
+             data.category in ['WALLET', 'TRANSACTION', 'PROMO', 'SYSTEM'] &&
+             data.read is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidReferralRecord(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.referredUid is string && data.referredUid.size() >= 1 && data.referredUid.size() <= 128 &&
+             data.referredLabel is string && data.referredLabel.size() >= 1 && data.referredLabel.size() <= 80 &&
+             data.commissionKobo is int && data.commissionKobo >= 0 && data.commissionKobo <= 10000000 &&
+             data.status in ['PENDING', 'CREDITED'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidReferralCodeEntry(data) {
+      return data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.code is string && data.code.size() >= 4 && data.code.size() <= 20 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidSupportTicket(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.customerEmail is string && data.customerEmail.size() >= 3 && data.customerEmail.size() <= 120 &&
+             data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 100 &&
+             (!('transactionRef' in data) || (data.transactionRef is string && data.transactionRef.size() <= 64)) &&
+             data.message is string && data.message.size() >= 5 && data.message.size() <= 1000 &&
+             data.status in ['OPEN', 'IN_PROGRESS', 'RESOLVED'] &&
+             (!('adminReply' in data) || (data.adminReply is string && data.adminReply.size() <= 1000)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidServiceCatalogItem(data) {
+      return data.serviceType in ['DATA', 'CABLE'] &&
+             data.provider is string && data.provider.size() >= 2 && data.provider.size() <= 30 &&
+             data.category is string && data.category.size() >= 2 && data.category.size() <= 30 &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+             data.allowance is string && data.allowance.size() >= 1 && data.allowance.size() <= 40 &&
+             data.validity is string && data.validity.size() >= 1 && data.validity.size() <= 40 &&
+             data.baseCostKobo is int && data.baseCostKobo > 0 && data.baseCostKobo <= 100000000 &&
+             data.sellingPriceKobo is int && data.sellingPriceKobo > 0 && data.sellingPriceKobo <= 100000000 &&
+             data.providerPlanCode is string && data.providerPlanCode.size() >= 1 && data.providerPlanCode.size() <= 64 &&
+             data.active is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPlatformConfig(data) {
+      return data.activeVtuProvider is string && data.activeVtuProvider.size() >= 2 && data.activeVtuProvider.size() <= 60 &&
+             data.apiEnvironment in ['SANDBOX', 'LIVE'] &&
+             (data.profitMarginPercent is float || data.profitMarginPercent is int) && data.profitMarginPercent >= 0 && data.profitMarginPercent <= 50 &&
+             (data.referralCommissionPercent is float || data.referralCommissionPercent is int) && data.referralCommissionPercent >= 0 && data.referralCommissionPercent <= 25 &&
+             data.minFundingKobo is int && data.minFundingKobo >= 10000 &&
+             data.maxFundingKobo is int && data.maxFundingKobo >= data.minFundingKobo &&
+             data.announcementTitle is string && data.announcementTitle.size() <= 100 &&
+             data.announcementBody is string && data.announcementBody.size() <= 400 &&
+             data.promoDiscountLabel is string && data.promoDiscountLabel.size() <= 80 &&
+             data.maintenanceMode is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAdminAccount(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.role in ['SUPER_ADMIN', 'ADMIN', 'SUPPORT'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAuditLog(data) {
+      return data.adminUid is string && data.adminUid.size() >= 1 && data.adminUid.size() <= 128 &&
+             data.adminEmail is string && data.adminEmail.size() >= 3 && data.adminEmail.size() <= 120 &&
+             data.action is string && data.action.size() >= 2 && data.action.size() <= 80 &&
+             data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 &&
+             data.details is string && data.details.size() >= 1 && data.details.size() <= 500 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // Users & Wallet Summary (strict PII isolation)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().role == 'CUSTOMER' &&
+                       incoming().accountStatus == 'ACTIVE' &&
+                       incoming().walletBalanceKobo == 0 &&
+                       incoming().referralEarningsKobo == 0 &&
+                       incoming().totalSpentKobo == 0 &&
+                       incoming().totalTransactionsCount == 0 &&
+                       incoming().keys().hasAll([
+                         'userId', 'fullName', 'email', 'phoneNumber', 'profileCompleted',
+                         'referralCode', 'referredByCode', 'walletBalanceKobo', 'referralEarningsKobo',
+                         'totalSpentKobo', 'totalTransactionsCount', 'accountStatus', 'role',
+                         'notificationsEnabled', 'darkModePreferred', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'fullName', 'email', 'phoneNumber', 'profileCompleted',
+                         'referralCode', 'referredByCode', 'walletBalanceKobo', 'referralEarningsKobo',
+                         'totalSpentKobo', 'totalTransactionsCount', 'accountStatus', 'role',
+                         'notificationsEnabled', 'darkModePreferred', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() ||
+                         (
+                           isOwner(userId) &&
+                           existing().accountStatus == 'ACTIVE' &&
+                           incoming().role == existing().role &&
+                           incoming().accountStatus == existing().accountStatus &&
+                           incoming().referralCode == existing().referralCode &&
+                           (
+                             // Profile & preferences update (cannot alter balances)
+                             (incoming().walletBalanceKobo == existing().walletBalanceKobo &&
+                              incoming().referralEarningsKobo == existing().referralEarningsKobo &&
+                              incoming().totalSpentKobo == existing().totalSpentKobo &&
+                              incoming().totalTransactionsCount == existing().totalTransactionsCount &&
+                              incoming().diff(existing()).affectedKeys().hasOnly([
+                                'fullName', 'phoneNumber', 'profileCompleted', 'referredByCode',
+                                'notificationsEnabled', 'darkModePreferred', 'updatedAt'
+                              ])) ||
+                             // Client-initiated pending transaction debit counter increment (wallet & stats updated only on verified flow or server reconciliation)
+                             (incoming().diff(existing()).affectedKeys().hasOnly([
+                                'walletBalanceKobo', 'totalSpentKobo', 'totalTransactionsCount', 'updatedAt'
+                              ]) && incoming().walletBalanceKobo <= existing().walletBalanceKobo)
+                           )
+                         )
+                       );
+
+      allow delete: if false;
+
+      match /notifications/{notificationId} {
+        allow get: if isValidId(userId) && isValidId(notificationId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isValidId(userId) && isValidId(notificationId) &&
+                         (isOwner(userId) || isAdmin()) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'title', 'message', 'category', 'read', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'message', 'category', 'read', 'createdAt', 'updatedAt']) &&
+                         isValidNotification(incoming());
+
+        allow update: if isValidId(userId) && isValidId(notificationId) &&
+                         isValidNotification(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt && (
+                           isAdmin() ||
+                           (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt']))
+                         );
+
+        allow delete: if isValidId(userId) && isValidId(notificationId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /referrals/{referralId} {
+        allow get: if isValidId(userId) && isValidId(referralId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isValidId(userId) && isValidId(referralId) &&
+                         isAdmin() &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'referredUid', 'referredLabel', 'commissionKobo', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'referredUid', 'referredLabel', 'commissionKobo', 'status', 'createdAt', 'updatedAt']) &&
+                         isValidReferralRecord(incoming());
+
+        allow update: if isValidId(userId) && isValidId(referralId) &&
+                         isAdmin() &&
+                         isValidReferralRecord(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt;
+
+        allow delete: if false;
+      }
+    }
+
+    // Idempotent Transactions Ledger
+    match /transactions/{transactionId} {
+      allow get: if isValidId(transactionId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(transactionId) &&
+                       isSignedIn() &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().reference == transactionId &&
+                       incoming().status in ['PENDING', 'FAILED'] &&
+                       incoming().keys().hasAll([
+                         'userId', 'customerName', 'customerEmail', 'reference', 'serviceType',
+                         'provider', 'planOrPackageName', 'recipientTarget', 'amountKobo',
+                         'paymentMethod', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'customerName', 'customerEmail', 'reference', 'serviceType',
+                         'provider', 'planOrPackageName', 'recipientTarget', 'amountKobo',
+                         'paymentMethod', 'status', 'tokenOrPins', 'providerResponseMessage',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTransaction(incoming());
+
+      allow update: if isValidId(transactionId) &&
+                       isSignedIn() &&
+                       isValidTransaction(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().reference == existing().reference &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() ||
+                         (
+                           existing().userId == request.auth.uid &&
+                           existing().status == 'PENDING' &&
+                           incoming().status in ['FAILED', 'SUCCESSFUL'] &&
+                           incoming().amountKobo == existing().amountKobo &&
+                           incoming().serviceType == existing().serviceType &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'status', 'tokenOrPins', 'providerResponseMessage', 'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if false;
+    }
+
+    // Customer Support Tickets
+    match /support_tickets/{ticketId} {
+      allow get: if isValidId(ticketId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(ticketId) &&
+                       isSignedIn() &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'OPEN' &&
+                       incoming().keys().hasAll(['userId', 'customerEmail', 'subject', 'message', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'customerEmail', 'subject', 'transactionRef', 'message', 'status', 'adminReply', 'createdAt', 'updatedAt']) &&
+                       isValidSupportTicket(incoming());
+
+      allow update: if isValidId(ticketId) &&
+                       isAdmin() &&
+                       isValidSupportTicket(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt;
+
+      allow delete: if false;
+    }
+
+    // Non-PII Referral Code Registry (get-only, no list)
+    match /referral_codes/{code} {
+      allow get: if isValidId(code) && isSignedIn();
+      allow list: if false;
+
+      allow create: if isValidId(code) &&
+                       isSignedIn() &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().code == code &&
+                       incoming().keys().hasAll(['ownerUid', 'code', 'createdAt']) &&
+                       incoming().keys().hasOnly(['ownerUid', 'code', 'createdAt']) &&
+                       isValidReferralCodeEntry(incoming());
+
+      allow update, delete: if false;
+    }
+
+    // Service Catalog (Data Plans & Cable Bouquets)
+    match /service_catalog/{planId} {
+      allow get, list: if isSignedIn();
+
+      allow create: if isValidId(planId) &&
+                       isAdmin() &&
+                       incoming().keys().hasAll([
+                         'serviceType', 'provider', 'category', 'name', 'allowance',
+                         'validity', 'baseCostKobo', 'sellingPriceKobo', 'providerPlanCode',
+                         'active', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'serviceType', 'provider', 'category', 'name', 'allowance',
+                         'validity', 'baseCostKobo', 'sellingPriceKobo', 'providerPlanCode',
+                         'active', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidServiceCatalogItem(incoming());
+
+      allow update: if isValidId(planId) &&
+                       isAdmin() &&
+                       isValidServiceCatalogItem(incoming()) &&
+                       incoming().createdAt == existing().createdAt;
+
+      allow delete: if isValidId(planId) && isAdmin();
+    }
+
+    // Platform Config (Non-secret settings & announcements)
+    match /platform_config/{configId} {
+      allow get, list: if isSignedIn();
+
+      allow create: if isValidId(configId) &&
+                       isAdmin() &&
+                       incoming().keys().hasAll([
+                         'activeVtuProvider', 'apiEnvironment', 'profitMarginPercent',
+                         'referralCommissionPercent', 'minFundingKobo', 'maxFundingKobo',
+                         'announcementTitle', 'announcementBody', 'promoDiscountLabel',
+                         'maintenanceMode', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'activeVtuProvider', 'apiEnvironment', 'profitMarginPercent',
+                         'referralCommissionPercent', 'minFundingKobo', 'maxFundingKobo',
+                         'announcementTitle', 'announcementBody', 'promoDiscountLabel',
+                         'maintenanceMode', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidPlatformConfig(incoming());
+
+      allow update: if isValidId(configId) &&
+                       isAdmin() &&
+                       isValidPlatformConfig(incoming()) &&
+                       incoming().createdAt == existing().createdAt;
+
+      allow delete: if false;
+    }
+
+    // Role-based Admin Accounts
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(adminUid) &&
+                       isSuperAdmin() &&
+                       incoming().uid == adminUid &&
+                       incoming().keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+                       isValidAdminAccount(incoming());
+
+      allow update: if isValidId(adminUid) &&
+                       isSuperAdmin() &&
+                       isValidAdminAccount(incoming()) &&
+                       incoming().uid == existing().uid &&
+                       incoming().createdAt == existing().createdAt;
+
+      allow delete: if isValidId(adminUid) && isSuperAdmin();
+    }
+
+    // Immutable Admin Audit Logs
+    match /audit_logs/{logId} {
+      allow get, list: if isAdmin();
+
+      allow create: if isValidId(logId) &&
+                       isAdmin() &&
+                       incoming().adminUid == request.auth.uid &&
+                       incoming().keys().hasAll(['adminUid', 'adminEmail', 'action', 'targetId', 'details', 'createdAt']) &&
+                       incoming().keys().hasOnly(['adminUid', 'adminEmail', 'action', 'targetId', 'details', 'createdAt']) &&
+                       isValidAuditLog(incoming());
+
+      allow update, delete: if false;
+    }
+  }
+}

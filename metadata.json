@@ -1,0 +1,6 @@
+{
+  "name": "IB Data",
+  "description": "Nigerian VTU and bill payment app for mobile data, airtime, recharge PINs, electricity, cable TV, and wallet management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

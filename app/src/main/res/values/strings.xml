@@ -1,0 +1,25 @@
+<resources>
+    <string name="app_name">IB Data</string>
+    <string name="brand_title">IB DATA</string>
+    <string name="brand_tagline">Smart Data. Easy Payments.</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="signing_in">Signing in…</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_services">Services</string>
+    <string name="nav_transactions">Transactions</string>
+    <string name="nav_wallet">Wallet</string>
+    <string name="nav_profile">Profile</string>
+    <string name="wallet_balance_label">Available Wallet Balance</string>
+    <string name="fund_wallet">Fund Wallet</string>
+    <string name="buy_data">Buy Data</string>
+    <string name="buy_airtime">Airtime</string>
+    <string name="recharge_pins">Recharge PIN</string>
+    <string name="pay_electricity">Electricity</string>
+    <string name="cable_tv">Cable TV</string>
+    <string name="refer_earn">Refer &amp; Earn</string>
+    <string name="admin_panel">Admin Panel</string>
+    <string name="support_center">Customer Support</string>
+    <string name="whatsapp_support_number">2348000000000</string>
+    <string name="privacy_policy_title">Privacy Policy</string>
+    <string name="terms_title">Terms and Conditions</string>
+</resources>

@@ -1,0 +1,252 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "IB DATA customer account, wallet balance in kobo, referral code, and preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "fullName": { "type": "string", "description": "Customer full name." },
+        "email": { "type": "string", "description": "Customer email address." },
+        "phoneNumber": { "type": "string", "description": "Nigerian mobile phone number." },
+        "profileCompleted": { "type": "boolean", "description": "Whether onboarding phone & profile details are complete." },
+        "referralCode": { "type": "string", "description": "Unique customer referral code." },
+        "referredByCode": { "type": "string", "description": "Referral code used during registration." },
+        "walletBalanceKobo": { "type": "integer", "description": "Wallet balance in Naira kobo (1 Naira = 100 kobo)." },
+        "referralEarningsKobo": { "type": "integer", "description": "Cumulative referral commission earned in kobo." },
+        "totalSpentKobo": { "type": "integer", "description": "Cumulative VTU & bill spend in kobo." },
+        "totalTransactionsCount": { "type": "integer", "description": "Total number of transactions recorded." },
+        "accountStatus": { "type": "string", "enum": ["ACTIVE", "SUSPENDED"], "description": "Account standing." },
+        "role": { "type": "string", "enum": ["CUSTOMER", "SUPPORT", "ADMIN", "SUPER_ADMIN"], "description": "RBAC role." },
+        "notificationsEnabled": { "type": "boolean", "description": "Notification opt-in flag." },
+        "darkModePreferred": { "type": "boolean", "description": "User dark mode preference." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update." }
+      },
+      "required": [
+        "userId",
+        "fullName",
+        "email",
+        "phoneNumber",
+        "profileCompleted",
+        "referralCode",
+        "referredByCode",
+        "walletBalanceKobo",
+        "referralEarningsKobo",
+        "totalSpentKobo",
+        "totalTransactionsCount",
+        "accountStatus",
+        "role",
+        "notificationsEnabled",
+        "darkModePreferred",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VtuTransaction": {
+      "title": "VtuTransaction",
+      "description": "Idempotent VTU, bill payment, or wallet transaction ledger record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Customer UID." },
+        "customerName": { "type": "string", "description": "Customer display name." },
+        "customerEmail": { "type": "string", "description": "Customer email." },
+        "reference": { "type": "string", "description": "Unique idempotency transaction reference." },
+        "serviceType": { "type": "string", "enum": ["DATA", "AIRTIME", "RECHARGE_PIN", "ELECTRICITY", "CABLE_TV", "WALLET_FUND", "REFERRAL_BONUS", "REFUND"], "description": "Service category." },
+        "provider": { "type": "string", "description": "Network or biller name (MTN, AEDC, DSTV, Paystack, etc.)." },
+        "planOrPackageName": { "type": "string", "description": "Plan, bouquet, or meter type description." },
+        "recipientTarget": { "type": "string", "description": "Phone number, meter number, smartcard IUC, or gateway channel." },
+        "amountKobo": { "type": "integer", "description": "Transaction amount in kobo." },
+        "paymentMethod": { "type": "string", "enum": ["WALLET", "PAYSTACK", "FLUTTERWAVE", "SYSTEM"], "description": "Payment method." },
+        "status": { "type": "string", "enum": ["PENDING", "SUCCESSFUL", "FAILED", "REFUNDED"], "description": "Lifecycle status." },
+        "tokenOrPins": { "type": "string", "description": "Electricity token or generated recharge PIN summary when confirmed by provider." },
+        "providerResponseMessage": { "type": "string", "description": "Provider reconciliation note or error reason." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of update." }
+      },
+      "required": [
+        "userId",
+        "customerName",
+        "customerEmail",
+        "reference",
+        "serviceType",
+        "provider",
+        "planOrPackageName",
+        "recipientTarget",
+        "amountKobo",
+        "paymentMethod",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserNotification": {
+      "title": "UserNotification",
+      "description": "In-app notification or service announcement for a customer.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "category": { "type": "string", "enum": ["WALLET", "TRANSACTION", "PROMO", "SYSTEM"] },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "message", "category", "read", "createdAt", "updatedAt"]
+    },
+    "ReferralRecord": {
+      "title": "ReferralRecord",
+      "description": "Referral tracking and commission record owned by referrer.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Referrer UID." },
+        "referredUid": { "type": "string" },
+        "referredLabel": { "type": "string" },
+        "commissionKobo": { "type": "integer" },
+        "status": { "type": "string", "enum": ["PENDING", "CREDITED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "referredUid", "referredLabel", "commissionKobo", "status", "createdAt", "updatedAt"]
+    },
+    "ReferralCodeEntry": {
+      "title": "ReferralCodeEntry",
+      "description": "Non-PII lookup mapping referral code to owner UID.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "code": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "code", "createdAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Customer support complaint or transaction dispute.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "customerEmail": { "type": "string" },
+        "subject": { "type": "string" },
+        "transactionRef": { "type": "string" },
+        "message": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "IN_PROGRESS", "RESOLVED"] },
+        "adminReply": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "customerEmail", "subject", "message", "status", "createdAt", "updatedAt"]
+    },
+    "ServiceCatalogItem": {
+      "title": "ServiceCatalogItem",
+      "description": "Admin-managed data plan or cable TV package pricing entry.",
+      "type": "object",
+      "properties": {
+        "serviceType": { "type": "string", "enum": ["DATA", "CABLE"] },
+        "provider": { "type": "string" },
+        "category": { "type": "string" },
+        "name": { "type": "string" },
+        "allowance": { "type": "string" },
+        "validity": { "type": "string" },
+        "baseCostKobo": { "type": "integer" },
+        "sellingPriceKobo": { "type": "integer" },
+        "providerPlanCode": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["serviceType", "provider", "category", "name", "allowance", "validity", "baseCostKobo", "sellingPriceKobo", "providerPlanCode", "active", "createdAt", "updatedAt"]
+    },
+    "PlatformConfig": {
+      "title": "PlatformConfig",
+      "description": "Non-secret VTU provider settings, margins, limits, and announcements.",
+      "type": "object",
+      "properties": {
+        "activeVtuProvider": { "type": "string" },
+        "apiEnvironment": { "type": "string", "enum": ["SANDBOX", "LIVE"] },
+        "profitMarginPercent": { "type": "number" },
+        "referralCommissionPercent": { "type": "number" },
+        "minFundingKobo": { "type": "integer" },
+        "maxFundingKobo": { "type": "integer" },
+        "announcementTitle": { "type": "string" },
+        "announcementBody": { "type": "string" },
+        "promoDiscountLabel": { "type": "string" },
+        "maintenanceMode": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["activeVtuProvider", "apiEnvironment", "profitMarginPercent", "referralCommissionPercent", "minFundingKobo", "maxFundingKobo", "announcementTitle", "announcementBody", "promoDiscountLabel", "maintenanceMode", "createdAt", "updatedAt"]
+    },
+    "AdminAccount": {
+      "title": "AdminAccount",
+      "description": "Role-based admin or support staff document.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["SUPER_ADMIN", "ADMIN", "SUPPORT"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable admin action audit trail.",
+      "type": "object",
+      "properties": {
+        "adminUid": { "type": "string" },
+        "adminEmail": { "type": "string" },
+        "action": { "type": "string" },
+        "targetId": { "type": "string" },
+        "details": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["adminUid", "adminEmail", "action", "targetId", "details", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated customer profile and wallet summary."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/UserNotification" },
+      "description": "Customer notifications subcollection."
+    },
+    "/users/{userId}/referrals/{referralId}": {
+      "schema": { "$ref": "#/entities/ReferralRecord" },
+      "description": "Customer referral commission history."
+    },
+    "/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/VtuTransaction" },
+      "description": "Idempotent VTU, bill payment, and wallet ledger transactions."
+    },
+    "/support_tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Customer support tickets and disputes."
+    },
+    "/referral_codes/{code}": {
+      "schema": { "$ref": "#/entities/ReferralCodeEntry" },
+      "description": "Non-PII referral code ownership registry."
+    },
+    "/service_catalog/{planId}": {
+      "schema": { "$ref": "#/entities/ServiceCatalogItem" },
+      "description": "Admin-managed data plans and cable bouquets."
+    },
+    "/platform_config/{configId}": {
+      "schema": { "$ref": "#/entities/PlatformConfig" },
+      "description": "Non-secret VTU provider settings, margins, and service announcements."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminAccount" },
+      "description": "Role-based admin and support staff registry."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable administrative activity audit log."
+    }
+  }
+}
